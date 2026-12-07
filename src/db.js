@@ -103,6 +103,8 @@ const CONFIG_DEFECTO = {
   ]),
   prefijo_factura: 'CC',
   moneda: 'COP',
+  subtitulo_cuenta: 'Documento equivalente · Persona Natural No Responsable de IVA',
+  emisor_regimen: 'Persona Natural — No Responsable de IVA',
   nota_legal: 'No soy responsable de IVA. No estoy obligado a facturar electrónicamente (Art. 616-2 E.T.).',
   dias_aviso_previo: '3',
   mensaje_suspension: 'Este sitio web se encuentra temporalmente suspendido. Si eres el propietario, comunícate con tu proveedor para restablecer el servicio.',

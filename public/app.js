@@ -496,6 +496,7 @@ async function vConfig(v) {
     <h3 style="margin-top:22px">Facturación</h3>
     <div class="campos">${campo('prefijo_factura', 'Prefijo de numeración')}${campo('moneda', 'Moneda (COP, USD…)')}
       ${campo('dias_aviso_previo', 'Días antes del vencimiento para enviar recordatorio (0 = no enviar)')}
+      ${campo('subtitulo_cuenta', 'Subtítulo de la cuenta de cobro')}${campo('emisor_regimen', 'Régimen (bajo tu nombre)')}
       ${campo('nota_legal', 'Nota legal al pie', 'class="ancho"', 'textarea')}
       ${campo('mensaje_suspension', 'Mensaje de la página de suspensión', 'class="ancho"', 'textarea')}</div>
   </div>

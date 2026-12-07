@@ -26,7 +26,7 @@ function htmlMediosPago(cfg) {
 function facturaCompleta(id) {
   return db.prepare(`
     SELECT f.*, c.servicio, c.dominio, c.cliente_id, cl.nombre AS cliente_nombre, cl.documento AS cliente_documento,
-           cl.email AS cliente_email,
+           cl.email AS cliente_email, cl.telefono AS cliente_telefono, cl.direccion AS cliente_direccion, cl.ciudad AS cliente_ciudad,
            COALESCE((SELECT SUM(valor) FROM pagos p WHERE p.factura_id = f.id), 0) AS pagado
     FROM facturas f JOIN contratos c ON c.id = f.contrato_id JOIN clientes cl ON cl.id = c.cliente_id
     WHERE f.id = ?`).get(id);
