@@ -1,5 +1,6 @@
 // Genera el HTML imprimible de la cuenta de cobro (se puede guardar como PDF desde el navegador).
 const { numeroALetras } = require('./numeroALetras');
+const { cuentasPago } = require('./db');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -39,6 +40,9 @@ function renderCuentaCobro(f, cfg, { paraCorreo = false } = {}) {
   th, td { border-bottom:1px solid #bbb; padding:8px 6px; text-align:left; }
   th:last-child, td:last-child { text-align:right; }
   .pago { background:#f4f2ee; padding:12px 16px; font-size:11pt; }
+  .pago table.medios { margin: 6px 0 10px; font-size: 10.5pt; }
+  .pago table.medios td { border-bottom: 1px solid #ddd8cd; padding: 5px 6px; text-align:left; }
+  .pago table.medios td:last-child { text-align:left; }
   .firma { margin-top: 64px; width: 280px; border-top:1px solid #1b1b1b; padding-top:6px; font-size:11pt; }
   .legal { margin-top: 28px; font-size: 9.5pt; color:#555; }
   .sello { position:absolute; top: 180px; right: 40px; transform: rotate(-14deg); border:4px solid; padding: 6px 18px; font: bold 26pt sans-serif; letter-spacing:.1em; opacity:.75; }
@@ -81,7 +85,8 @@ ${sello}
 </table>
 
 <div class="pago">
-  <b>Forma de pago:</b> consignación o transferencia a ${esc(cfg.banco)}, cuenta de ${esc(cfg.tipo_cuenta).toLowerCase()} No. <b>${esc(cfg.numero_cuenta)}</b>${cfg.titular_cuenta ? `, a nombre de ${esc(cfg.titular_cuenta)}` : ''}.<br>
+  <b>Medios de pago:</b>
+  <table class="medios">${cuentasPago(cfg).map((c) => `<tr><td><b>${esc(c.entidad)}</b>${c.principal ? ' <small>(preferido)</small>' : ''}</td><td>${esc(c.tipo || '')}</td><td><b>${esc(c.numero || '')}</b></td><td>${esc(c.titular || '')}${c.nota ? `<br><small>${esc(c.nota)}</small>` : ''}</td></tr>`).join('') || '<tr><td>Consulta los medios de pago con tu proveedor.</td></tr>'}</table>
   Fecha límite de pago: <b>${fechaLarga(f.fecha_vencimiento)}</b>. Pasada esta fecha sin pago, los servicios (sitio web y correo corporativo) se suspenderán automáticamente hasta su normalización.
 </div>
 

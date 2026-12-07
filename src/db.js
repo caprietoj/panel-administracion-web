@@ -97,10 +97,10 @@ const CONFIG_DEFECTO = {
   emisor_ciudad: 'Bogotá D.C.',
   emisor_telefono: '',
   emisor_email: '',
-  banco: 'Bancolombia',
-  tipo_cuenta: 'Ahorros',
-  numero_cuenta: '000-000000-00',
-  titular_cuenta: '',
+  // Lista JSON de medios de pago que aparecen en la cuenta de cobro (ver ENTIDADES_PAGO)
+  cuentas_pago: JSON.stringify([
+    { entidad: 'Bancolombia', tipo: 'Ahorros', numero: '', titular: '', nota: '', activo: true, principal: true },
+  ]),
   prefijo_factura: 'CC',
   moneda: 'COP',
   nota_legal: 'No soy responsable de IVA. No estoy obligado a facturar electrónicamente (Art. 616-2 E.T.).',
@@ -112,6 +112,44 @@ for (const [clave, valor] of Object.entries(CONFIG_DEFECTO)) {
   db.prepare('INSERT OR IGNORE INTO config (clave, valor) VALUES (?, ?)').run(clave, valor);
 }
 
+// Bancos, billeteras y canales de pago disponibles en Colombia
+const ENTIDADES_PAGO = [
+  'Bancolombia', 'Nequi', 'Nu', 'Daviplata', 'Davivienda', 'Banco de Bogotá', 'BBVA', 'Banco de Occidente',
+  'Banco Popular', 'Banco AV Villas', 'Banco Caja Social', 'Scotiabank Colpatria', 'Banco Itaú', 'Banco Falabella',
+  'Banco Pichincha', 'Banco Agrario', 'Banco GNB Sudameris', 'Banco Finandina', 'Lulo Bank', 'RappiPay', 'Movii',
+  'Dale!', 'Ualá', 'Bre-B (llave)', 'PSE / link de pago', 'PayPal', 'Efectivo', 'Otro',
+];
+const TIPOS_CUENTA = ['Ahorros', 'Corriente', 'Depósito de bajo monto (celular)', 'Cuenta Nu', 'Llave Bre-B', 'Link de pago', 'Otro'];
+
+// Migración: bases creadas con un solo banco (banco/tipo_cuenta/numero_cuenta/titular_cuenta)
+{
+  const viejo = Object.fromEntries(db.prepare("SELECT clave, valor FROM config WHERE clave IN ('banco','tipo_cuenta','numero_cuenta','titular_cuenta')").all().map((f) => [f.clave, f.valor]));
+  if (viejo.banco) {
+    db.prepare("UPDATE config SET valor = ? WHERE clave = 'cuentas_pago'").run(JSON.stringify([
+      { entidad: viejo.banco, tipo: viejo.tipo_cuenta || 'Ahorros', numero: viejo.numero_cuenta || '', titular: viejo.titular_cuenta || '', nota: '', activo: true, principal: true },
+    ]));
+    db.prepare("DELETE FROM config WHERE clave IN ('banco','tipo_cuenta','numero_cuenta','titular_cuenta')").run();
+  }
+}
+
+/** Medios de pago activos, el principal primero. */
+function cuentasPago(cfg = getConfig()) {
+  let lista = [];
+  try { lista = JSON.parse(cfg.cuentas_pago || '[]'); } catch { lista = []; }
+  return lista.filter((c) => c && c.activo !== false && c.entidad).sort((a, b) => (b.principal ? 1 : 0) - (a.principal ? 1 : 0));
+}
+
+/** Texto corto de un medio de pago, p.ej. "Bancolombia — Ahorros No. 123 (Laura Gómez)". */
+function textoCuenta(c) {
+  const partes = [c.entidad];
+  if (c.tipo) partes.push(`— ${c.tipo}`);
+  if (c.numero) partes.push(`No. ${c.numero}`);
+  let t = partes.join(' ');
+  if (c.titular) t += ` (${c.titular})`;
+  if (c.nota) t += `. ${c.nota}`;
+  return t;
+}
+
 function getConfig() {
   const filas = db.prepare('SELECT clave, valor FROM config').all();
   return Object.fromEntries(filas.map((f) => [f.clave, f.valor]));
@@ -119,7 +157,8 @@ function getConfig() {
 
 function setConfig(obj) {
   const st = db.prepare('INSERT INTO config (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor');
-  for (const [k, v] of Object.entries(obj)) {
+  for (let [k, v] of Object.entries(obj)) {
+    if (k === 'cuentas_pago' && typeof v !== 'string') v = JSON.stringify(v);
     if (k in CONFIG_DEFECTO) st.run(k, String(v ?? ''));
   }
 }
@@ -135,4 +174,4 @@ function tx(fn) {
   catch (e) { db.exec('ROLLBACK'); throw e; }
 }
 
-module.exports = { db, getConfig, setConfig, log, tx };
+module.exports = { db, getConfig, setConfig, log, tx, cuentasPago, textoCuenta, ENTIDADES_PAGO, TIPOS_CUENTA };

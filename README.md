@@ -46,7 +46,7 @@ En producción: un VPS (DigitalOcean, Hetzner, Lightsail…) con `pm2 start src/
 
 ## Primeros pasos
 
-1. **Configuración**: escribe tus datos (nombre, C.C./NIT, banco y cuenta). Aparecen en la cuenta de cobro.
+1. **Configuración**: escribe tus datos (nombre, C.C./NIT) y agrega tus **medios de pago**: Bancolombia, Nequi, Nu, Daviplata, Davivienda, llave Bre-B, link de pago… Marca uno como preferido y oculta los que no quieras mostrar. Todos los activos aparecen en la cuenta de cobro y en los correos.
 2. **Clientes** → *Nuevo cliente*: incluye el email de facturación.
 3. **Contratos** → *Nuevo contrato*: valor mensual, día de facturación, días de plazo y los métodos de bloqueo.
 4. En el detalle del contrato, pestaña **Instalar bloqueo en el sitio**: copia el código y ponlo en el sitio del cliente.

@@ -7,7 +7,7 @@ try { process.loadEnvFile(path.join(__dirname, '..', '.env')); } catch { /* sin 
 process.env.TZ = process.env.TZ || 'America/Bogota';
 
 const express = require('express');
-const { db, getConfig, setConfig, log } = require('./db');
+const { db, getConfig, setConfig, log, ENTIDADES_PAGO, TIPOS_CUENTA } = require('./db');
 const fact = require('./facturacion');
 const bloqueo = require('./bloqueo');
 const { renderCuentaCobro, esc } = require('./cuentaCobro');
@@ -132,6 +132,8 @@ api.get('/sistema', (req, res) => res.json({
   google_reseller: !!process.env.GOOGLE_RESELLER_ADMIN,
   cloudflare: !!process.env.CLOUDFLARE_API_TOKEN,
   whm: !!process.env.WHM_HOST,
+  entidades_pago: ENTIDADES_PAGO,
+  tipos_cuenta: TIPOS_CUENTA,
   url_publica: process.env.URL_PUBLICA || `${req.protocol}://${req.get('host')}`,
 }));
 

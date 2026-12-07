@@ -1,5 +1,5 @@
 // Lógica de facturación mensual, vencimientos, recordatorios y bloqueo automático.
-const { db, getConfig, log, tx } = require('./db');
+const { db, getConfig, log, tx, cuentasPago, textoCuenta } = require('./db');
 const bloqueo = require('./bloqueo');
 const correo = require('./correo');
 const { renderCuentaCobro, moneda, fechaLarga } = require('./cuentaCobro');
@@ -15,6 +15,12 @@ function sumarDias(fecha, dias) {
 function diasEntre(a, b) {
   const t = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
   return Math.round((t(b) - t(a)) / 86400000);
+}
+
+function htmlMediosPago(cfg) {
+  const lista = cuentasPago(cfg);
+  if (!lista.length) return '';
+  return `<p><b>Puedes pagar por:</b></p><ul>${lista.map((c) => `<li>${textoCuenta(c)}</li>`).join('')}</ul>`;
 }
 
 function facturaCompleta(id) {
@@ -116,7 +122,7 @@ async function evaluarContrato(contrato_id) {
     await correo.enviar({
       para: cl.email, contrato_id: c.id,
       asunto: `Servicios suspendidos por falta de pago — ${c.dominio || c.servicio}`,
-      html: `<p>Hola ${cl.nombre},</p><p>Tus servicios (${c.dominio || c.servicio}${c.gw_metodo !== 'ninguno' ? ' y correo corporativo' : ''}) fueron suspendidos porque no registramos el pago de: <b>${vencidas.map((v) => v.numero).join(', ')}</b>.</p><p>Al confirmar el pago se reactivan automáticamente.</p><p>${cfg.emisor_nombre}<br>${cfg.banco} ${cfg.tipo_cuenta} ${cfg.numero_cuenta}</p>`,
+      html: `<p>Hola ${cl.nombre},</p><p>Tus servicios (${c.dominio || c.servicio}${c.gw_metodo !== 'ninguno' ? ' y correo corporativo' : ''}) fueron suspendidos porque no registramos el pago de: <b>${vencidas.map((v) => v.numero).join(', ')}</b>.</p><p>Al confirmar el pago se reactivan automáticamente.</p>${htmlMediosPago(cfg)}<p>${cfg.emisor_nombre}</p>`,
     });
   } else if (!vencidas.length && c.estado === 'suspendido') {
     const datos = JSON.parse(c.bloqueo_datos || '{}');
@@ -150,7 +156,7 @@ async function ejecutarCiclo() {
         await correo.enviar({
           para: f.cliente_email, contrato_id: f.contrato_id,
           asunto: `Recordatorio: ${f.numero} vence el ${fechaLarga(f.fecha_vencimiento)}`,
-          html: `<p>Hola ${f.cliente_nombre},</p><p>Te recordamos que la cuenta de cobro <b>${f.numero}</b> por <b>${moneda(f.valor - f.pagado, cfg.moneda)}</b> vence el <b>${fechaLarga(f.fecha_vencimiento)}</b> (en ${diasEntre(hoy(), f.fecha_vencimiento)} días). Si no se registra el pago, el sitio web y los correos se suspenderán automáticamente.</p><p>${cfg.banco} ${cfg.tipo_cuenta} ${cfg.numero_cuenta}${cfg.titular_cuenta ? ' — ' + cfg.titular_cuenta : ''}</p>`,
+          html: `<p>Hola ${f.cliente_nombre},</p><p>Te recordamos que la cuenta de cobro <b>${f.numero}</b> por <b>${moneda(f.valor - f.pagado, cfg.moneda)}</b> vence el <b>${fechaLarga(f.fecha_vencimiento)}</b> (en ${diasEntre(hoy(), f.fecha_vencimiento)} días). Si no se registra el pago, el sitio web y los correos se suspenderán automáticamente.</p>${htmlMediosPago(cfg)}`,
         });
         db.prepare("UPDATE facturas SET recordatorio_en = datetime('now','localtime') WHERE id = ?").run(id);
         resumen.recordatorios++;

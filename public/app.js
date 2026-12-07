@@ -415,7 +415,7 @@ async function formPago(id) {
       <div class="campos">
         <label>Fecha<input type="date" name="fecha" value="${SIS.hoy}"></label>
         <label>Valor<input type="number" name="valor" min="1" step="any" value="${saldo}"></label>
-        <label>Método<select name="metodo"><option>Transferencia</option><option>Consignación</option><option>Nequi</option><option>Daviplata</option><option>PSE</option><option>Efectivo</option><option>Otro</option></select></label>
+        <label>Recibido en<select name="metodo">${opcionesMetodoPago()}</select></label>
         <label>Referencia / comprobante<input name="referencia"></label>
       </div>`,
     botones: [
@@ -427,6 +427,14 @@ async function formPago(id) {
       } },
     ],
   });
+}
+
+function opcionesMetodoPago() {
+  let propias = [];
+  try { propias = JSON.parse(CFG.cuentas_pago || '[]').filter((c) => c.activo !== false).map((c) => c.entidad); } catch {}
+  const resto = SIS.entidades_pago.filter((e) => !propias.includes(e));
+  return `<optgroup label="Tus cuentas">${propias.map((e) => `<option>${esc(e)}</option>`).join('')}</optgroup>
+    <optgroup label="Otros">${resto.map((e) => `<option>${esc(e)}</option>`).join('')}</optgroup>`;
 }
 
 // ---------- Clientes ----------
@@ -482,8 +490,9 @@ async function vConfig(v) {
   <div class="panel" id="formCfg">
     <h3>Datos del emisor (aparecen en la cuenta de cobro)</h3>
     <div class="campos">${campo('emisor_nombre', 'Nombre o razón social')}${campo('emisor_documento', 'C.C. / NIT')}${campo('emisor_ciudad', 'Ciudad')}${campo('emisor_direccion', 'Dirección')}${campo('emisor_telefono', 'Teléfono')}${campo('emisor_email', 'Email')}</div>
-    <h3 style="margin-top:22px">Datos para el pago</h3>
-    <div class="campos">${campo('banco', 'Banco')}${campo('tipo_cuenta', 'Tipo de cuenta')}${campo('numero_cuenta', 'Número de cuenta')}${campo('titular_cuenta', 'Titular')}</div>
+    <h3 style="margin-top:22px">Medios de pago (aparecen en la cuenta de cobro y en los correos)</h3>
+    <div id="cuentasPago"></div>
+    <button type="button" class="btn chico" id="bAgregarCuenta">+ Agregar banco o billetera</button>
     <h3 style="margin-top:22px">Facturación</h3>
     <div class="campos">${campo('prefijo_factura', 'Prefijo de numeración')}${campo('moneda', 'Moneda (COP, USD…)')}
       ${campo('dias_aviso_previo', 'Días antes del vencimiento para enviar recordatorio (0 = no enviar)')}
@@ -494,7 +503,38 @@ async function vConfig(v) {
     <p class="ayuda" style="margin-top:0">Las credenciales (SMTP, Google, Cloudflare, WHM) se configuran en el archivo <code>.env</code> del servidor por seguridad. Consulta el README para los pasos de cada una.</p>
     <div class="estado-sistema" style="font-size:13.5px;color:var(--tinta)">${$('#estadoSistema').innerHTML}</div>
   </div>`;
-  $('#bGuardar').onclick = async () => { CFG = await accion(() => api('PUT', '/config', datosForm($('#formCfg'))), 'Configuración guardada'); };
+  let cuentas = [];
+  try { cuentas = JSON.parse(c.cuentas_pago || '[]'); } catch { cuentas = []; }
+  const opts = (lista, sel) => [...new Set([...lista, sel].filter(Boolean))].map((o) => `<option ${o === sel ? 'selected' : ''}>${esc(o)}</option>`).join('');
+  const pintar = () => {
+    $('#cuentasPago').innerHTML = cuentas.length ? cuentas.map((k, i) => `
+      <div class="cuenta-pago ${k.activo === false ? 'inactiva' : ''}" data-i="${i}">
+        <label>Banco / billetera<select data-k="entidad">${opts(SIS.entidades_pago, k.entidad)}</select></label>
+        <label>Tipo<select data-k="tipo">${opts(SIS.tipos_cuenta, k.tipo)}</select></label>
+        <label>Número / celular / llave<input data-k="numero" value="${esc(k.numero || '')}"></label>
+        <label>Titular<input data-k="titular" value="${esc(k.titular || '')}"></label>
+        <label class="nota">Nota (opcional)<input data-k="nota" value="${esc(k.nota || '')}" placeholder="p.ej. enviar comprobante al WhatsApp"></label>
+        <div class="cuenta-acciones">
+          <label class="check"><input type="radio" name="_principal" data-k="principal" ${k.principal ? 'checked' : ''}> Preferido</label>
+          <label class="check"><input type="checkbox" data-k="activo" ${k.activo !== false ? 'checked' : ''}> Mostrar</label>
+          <button type="button" class="btn chico fantasma" data-quitar="${i}">Quitar</button>
+        </div>
+      </div>`).join('') : '<p class="ayuda">Agrega al menos un medio de pago.</p>';
+    $$('.cuenta-pago [data-k]').forEach((el) => (el.onchange = el.oninput = () => {
+      const i = Number(el.closest('.cuenta-pago').dataset.i), k = el.dataset.k;
+      if (k === 'principal') cuentas.forEach((x, j) => (x.principal = j === i));
+      else if (k === 'activo') { cuentas[i].activo = el.checked; el.closest('.cuenta-pago').classList.toggle('inactiva', !el.checked); }
+      else cuentas[i][k] = el.value;
+    }));
+    $$('[data-quitar]').forEach((b) => (b.onclick = () => { cuentas.splice(Number(b.dataset.quitar), 1); pintar(); }));
+  };
+  pintar();
+  $('#bAgregarCuenta').onclick = () => { cuentas.push({ entidad: 'Nequi', tipo: 'Depósito de bajo monto (celular)', numero: '', titular: '', nota: '', activo: true, principal: !cuentas.length }); pintar(); };
+  $('#bGuardar').onclick = async () => {
+    const datos = Object.fromEntries(Object.entries(datosForm($('#formCfg'))).filter(([k]) => !k.startsWith('_')));
+    datos.cuentas_pago = JSON.stringify(cuentas);
+    CFG = await accion(() => api('PUT', '/config', datos), 'Configuración guardada');
+  };
 }
 
 iniciar();
