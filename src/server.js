@@ -196,12 +196,19 @@ api.get('/resumen', (req, res) => {
     recaudado_mes: q("SELECT COALESCE(SUM(p.valor),0) v FROM pagos p WHERE substr(p.fecha,1,7)=?", mes).v,
     por_cobrar: q("SELECT COALESCE(SUM(f.valor - COALESCE((SELECT SUM(valor) FROM pagos WHERE factura_id=f.id),0)),0) v FROM facturas f WHERE estado IN ('pendiente','vencida')").v,
     vencido: q("SELECT COALESCE(SUM(f.valor - COALESCE((SELECT SUM(valor) FROM pagos WHERE factura_id=f.id),0)),0) v FROM facturas f WHERE estado='vencida'").v,
-    proximos_vencimientos: db.prepare(`SELECT f.id, f.numero, f.valor, f.fecha_vencimiento, f.estado, cl.nombre cliente, c.dominio
+    contratos_vigentes: q("SELECT COUNT(*) n FROM contratos WHERE estado!='cancelado'").n,
+    cuentas_por_cobrar: q("SELECT COUNT(*) n FROM facturas WHERE estado IN ('pendiente','vencida')").n,
+    cuentas_vencidas: q("SELECT COUNT(*) n FROM facturas WHERE estado='vencida'").n,
+    actividad: db.prepare(`SELECT e.tipo, e.detalle, e.fecha, e.contrato_id, cl.nombre cliente FROM eventos e
+      LEFT JOIN contratos c ON c.id=e.contrato_id LEFT JOIN clientes cl ON cl.id=c.cliente_id
+      WHERE e.tipo NOT IN ('ciclo','correo') ORDER BY e.id DESC LIMIT 7`).all(),
+    proximos_vencimientos: db.prepare(`SELECT f.id, f.numero, f.valor, f.fecha_vencimiento, f.estado, f.contrato_id, cl.nombre cliente, c.dominio,
+      f.valor - COALESCE((SELECT SUM(valor) FROM pagos WHERE factura_id=f.id),0) saldo
       FROM facturas f JOIN contratos c ON c.id=f.contrato_id JOIN clientes cl ON cl.id=c.cliente_id
       WHERE f.estado IN ('pendiente','vencida') ORDER BY f.fecha_vencimiento LIMIT 8`).all(),
     historico: db.prepare(`SELECT periodo, SUM(valor) facturado,
       SUM(COALESCE((SELECT SUM(valor) FROM pagos WHERE factura_id=f.id),0)) recaudado
-      FROM facturas f WHERE estado!='anulada' GROUP BY periodo ORDER BY periodo DESC LIMIT 12`).all().reverse(),
+      FROM facturas f WHERE estado!='anulada' GROUP BY periodo ORDER BY periodo DESC LIMIT 6`).all().reverse(),
   });
 });
 

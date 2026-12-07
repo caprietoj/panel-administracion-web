@@ -127,31 +127,85 @@ async function router() {
 const recargar = () => router();
 
 // ---------- Resumen ----------
+const MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function fechaHoyLarga() {
+  const [y, m, d] = SIS.hoy.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+function encabezado(titulo, subtitulo, acciones = '', eyebrow = '') {
+  return `<div class="encabezado"><div>
+      ${eyebrow ? `<div class="eyebrow">${esc(eyebrow)}</div>` : ''}
+      <h1>${esc(titulo)}</h1>${subtitulo ? `<p class="subt">${esc(subtitulo)}</p>` : ''}
+    </div>${acciones ? `<div class="acciones">${acciones}</div>` : ''}</div>`;
+}
+function relativo(d) {
+  if (d === 0) return 'Vence hoy';
+  if (d === 1) return 'Vence mañana';
+  if (d > 1) return `En ${d} días`;
+  return d === -1 ? 'Venció ayer' : `Venció hace ${-d} días`;
+}
+const ICONO_EVENTO = { factura: 'doc', pago: 'ok', pagada: 'ok', reactivado: 'ok', desbloqueo_web: 'ok', desbloqueo_workspace: 'ok',
+  vencida: 'alerta', suspendido: 'alerta', bloqueo_web: 'alerta', bloqueo_workspace: 'alerta', error: 'alerta' };
+
 async function vResumen(v) {
   const r = await api('GET', '/resumen');
+  const mes = MESES_LARGOS[Number(SIS.hoy.slice(5, 7)) - 1];
+  const pct = r.facturado_mes ? Math.min(100, Math.round((r.recaudado_mes / r.facturado_mes) * 100)) : 0;
   v.innerHTML = `
-  <div class="encabezado"><h1>Resumen</h1><div class="acciones">
-    <button class="btn" id="btnCiclo">Ejecutar revisión ahora</button>
-    <button class="btn primario" id="btnNuevoContrato">+ Nuevo contrato</button></div></div>
+  ${encabezado('Resumen', 'Estado de tus contratos, cobros y servicios.',
+    '<button class="btn" id="btnCiclo">Ejecutar revisión</button><button class="btn primario" id="btnNuevoContrato">+ Nuevo contrato</button>',
+    fechaHoyLarga())}
   <div class="tarjetas">
-    <div class="tarjeta"><div class="etq">Ingreso mensual recurrente</div><div class="num">${dinero(r.ingreso_mensual)}</div></div>
-    <div class="tarjeta"><div class="etq">Recaudado este mes</div><div class="num">${dinero(r.recaudado_mes)}</div></div>
-    <div class="tarjeta"><div class="etq">Por cobrar</div><div class="num">${dinero(r.por_cobrar)}</div></div>
-    <div class="tarjeta"><div class="etq">Vencido (en mora)</div><div class="num ${r.vencido ? 'rojo' : ''}">${dinero(r.vencido)}</div></div>
-    <div class="tarjeta"><div class="etq">Contratos activos / suspendidos</div><div class="num">${r.contratos_activos} <span style="color:var(--tinta-3)">/</span> <span class="${r.contratos_suspendidos ? 'rojo' : ''}" style="${r.contratos_suspendidos ? 'color:var(--peligro)' : ''}">${r.contratos_suspendidos}</span></div></div>
-  </div>
-  <div class="rejilla-2">
-    <div class="panel"><h3>Próximos vencimientos</h3>
-      ${r.proximos_vencimientos.length ? `<table><tbody>${r.proximos_vencimientos.map((f) => {
-        const d = diasHasta(f.fecha_vencimiento);
-        const txt = f.estado === 'vencida' ? `vencida hace ${-d} d` : d === 0 ? 'vence hoy' : `en ${d} d`;
-        return `<tr><td><b>${esc(f.cliente)}</b><div class="sec">${esc(f.numero)} · ${esc(f.dominio || '')}</div></td>
-          <td>${pill(f.estado)}<div class="sec">${txt}</div></td><td class="num">${dinero(f.valor)}</td>
-          <td class="num"><button class="btn chico" data-pago="${f.id}">Registrar pago</button></td></tr>`;
-      }).join('')}</tbody></table>` : '<div class="vacio">No hay cuentas pendientes 🎉</div>'}
+    <div class="tarjeta">
+      <div class="etq">Ingreso mensual</div><div class="num">${dinero(r.ingreso_mensual)}</div>
+      <div class="pie">${r.contratos_vigentes} contrato${r.contratos_vigentes === 1 ? '' : 's'} vigente${r.contratos_vigentes === 1 ? '' : 's'}</div>
     </div>
-    <div class="panel grafico"><h3>Facturado vs. recaudado</h3>${grafico(r.historico)}</div>
-  </div>`;
+    <div class="tarjeta">
+      <div class="etq">Recaudado en ${mes}</div><div class="num">${dinero(r.recaudado_mes)}</div>
+      <div class="barra" title="${pct}% de lo facturado"><span style="width:${pct}%"></span></div>
+      <div class="pie">${pct}% de ${dinero(r.facturado_mes)} facturado</div>
+    </div>
+    <div class="tarjeta">
+      <div class="etq">Por cobrar</div><div class="num">${dinero(r.por_cobrar)}</div>
+      <div class="pie">${r.cuentas_por_cobrar} cuenta${r.cuentas_por_cobrar === 1 ? '' : 's'} de cobro abierta${r.cuentas_por_cobrar === 1 ? '' : 's'}</div>
+    </div>
+    <div class="tarjeta ${r.vencido ? 'alerta' : ''}">
+      <div class="etq">En mora</div><div class="num">${dinero(r.vencido)}</div>
+      <div class="pie">${r.cuentas_vencidas} vencida${r.cuentas_vencidas === 1 ? '' : 's'} · ${r.contratos_suspendidos} servicio${r.contratos_suspendidos === 1 ? '' : 's'} suspendido${r.contratos_suspendidos === 1 ? '' : 's'}</div>
+    </div>
+  </div>
+
+  <div class="rejilla-2">
+    <section class="panel sin-pad">
+      <div class="panel-cab"><div><h2>Próximos vencimientos</h2><p class="subt">Cuentas de cobro pendientes y vencidas</p></div>
+        <a href="#facturas" class="enlace">Ver todas →</a></div>
+      ${r.proximos_vencimientos.length ? `<table class="tabla-lite">
+        <thead><tr><th>Cliente</th><th>Vencimiento</th><th>Estado</th><th class="num">Saldo</th><th></th></tr></thead>
+        <tbody>${r.proximos_vencimientos.map((f) => {
+          const d = diasHasta(f.fecha_vencimiento);
+          return `<tr>
+            <td><a class="fuerte" href="#contrato/${f.contrato_id}">${esc(f.cliente)}</a><div class="sec">${esc(f.numero)}${f.dominio ? ` · ${esc(f.dominio)}` : ''}</div></td>
+            <td>${fecha(f.fecha_vencimiento)}<div class="sec ${d < 0 ? 'rojo' : d <= 3 ? 'ambar' : ''}">${relativo(d)}</div></td>
+            <td>${pill(f.estado)}</td>
+            <td class="num fuerte">${dinero(f.saldo)}</td>
+            <td class="num"><button class="btn chico" data-pago="${f.id}">Registrar pago</button></td></tr>`;
+        }).join('')}</tbody></table>` : '<div class="vacio">Estás al día: no hay cuentas pendientes.</div>'}
+    </section>
+    <section class="panel">
+      <div class="panel-cab plano"><div><h2>Facturado vs. recaudado</h2><p class="subt">Últimos 6 meses</p></div></div>
+      ${grafico(r.historico)}
+    </section>
+  </div>
+
+  <section class="panel sin-pad">
+    <div class="panel-cab"><div><h2>Actividad reciente</h2><p class="subt">Facturación, pagos, bloqueos y reactivaciones</p></div>
+      <a href="#registro" class="enlace">Ver registro →</a></div>
+    ${r.actividad.length ? `<ul class="actividad">${r.actividad.map((e) => `<li>
+      <span class="punto ${ICONO_EVENTO[e.tipo] || ''}"></span>
+      <div><div>${e.cliente ? `<a class="fuerte" href="#contrato/${e.contrato_id}">${esc(e.cliente)}</a> · ` : ''}${esc(e.detalle)}</div>
+      <div class="sec">${esc(e.tipo.replace(/_/g, ' '))} · ${fecha(e.fecha)} ${esc(e.fecha.slice(11, 16))}</div></div></li>`).join('')}</ul>`
+      : '<div class="vacio">Sin actividad todavía.</div>'}
+  </section>`;
   $('#btnCiclo').onclick = async () => {
     const res = await accion(() => api('POST', '/ciclo'));
     if (res) toast(`Revisión: ${res.generadas} cuentas nuevas, ${res.suspendidos} suspendidos, ${res.reactivados} reactivados`);
@@ -161,26 +215,37 @@ async function vResumen(v) {
   $$('[data-pago]', v).forEach((b) => (b.onclick = () => formPago(b.dataset.pago)));
 }
 
+function compacto(v) {
+  if (v >= 1e6) return `$${(v / 1e6).toLocaleString('es-CO', { maximumFractionDigits: 1 })} M`;
+  if (v >= 1e3) return `$${Math.round(v / 1e3)} mil`;
+  return `$${v}`;
+}
 function grafico(datos) {
   if (!datos.length) return '<div class="vacio">Aún no hay facturación</div>';
-  const W = 520, H = 200, pad = 26, max = Math.max(...datos.flatMap((d) => [d.facturado, d.recaudado]), 1);
-  const ancho = (W - pad) / datos.length, b = Math.min(18, ancho / 3);
+  const W = 460, H = 260, izq = 62, abajo = 28, arriba = 10;
+  const bruto = Math.max(...datos.flatMap((d) => [d.facturado, d.recaudado]), 1);
+  const paso = Math.pow(10, Math.floor(Math.log10(bruto))) / 2;
+  const max = Math.ceil(bruto / paso) * paso;
+  const alto = H - abajo - arriba;
+  const y = (v) => arriba + alto - (v / max) * alto;
+  const lineas = [0, .25, .5, .75, 1].map((t) => `<line x1="${izq}" x2="${W}" y1="${y(max * t)}" y2="${y(max * t)}" stroke="#e4e9ef"/>
+    <text x="${izq - 8}" y="${y(max * t) + 3.5}" text-anchor="end" font-size="11.5" fill="#8a94a0">${compacto(max * t)}</text>`).join('');
+  const ancho = (W - izq) / datos.length, b = Math.min(22, ancho / 3.2);
   const barras = datos.map((d, i) => {
-    const x = pad + i * ancho + ancho / 2;
-    const h1 = (d.facturado / max) * (H - 40), h2 = (d.recaudado / max) * (H - 40);
-    return `<rect x="${x - b - 1}" y="${H - 20 - h1}" width="${b}" height="${h1}" rx="2" fill="#c5d3e2"><title>Facturado ${dinero(d.facturado)}</title></rect>
-      <rect x="${x + 1}" y="${H - 20 - h2}" width="${b}" height="${h2}" rx="2" fill="#1a3a5c"><title>Recaudado ${dinero(d.recaudado)}</title></rect>
-      <text x="${x}" y="${H - 5}" text-anchor="middle" font-size="10.5" fill="#8b8f88">${periodo(d.periodo)}</text>`;
+    const x = izq + i * ancho + ancho / 2;
+    return `<rect x="${x - b - 2}" y="${y(d.facturado)}" width="${b}" height="${alto + arriba - y(d.facturado)}" rx="2" fill="#c5d3e2"><title>Facturado ${dinero(d.facturado)}</title></rect>
+      <rect x="${x + 2}" y="${y(d.recaudado)}" width="${b}" height="${alto + arriba - y(d.recaudado)}" rx="2" fill="#1a3a5c"><title>Recaudado ${dinero(d.recaudado)}</title></rect>
+      <text x="${x}" y="${H - 8}" text-anchor="middle" font-size="12" fill="#555f6b">${periodo(d.periodo)}</text>`;
   }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="${pad}" x2="${W}" y1="${H - 20}" y2="${H - 20}" stroke="#e4e2db"/>${barras}</svg>
-    <div class="leyenda"><span><i style="background:#c5d3e2"></i>Facturado</span><span><i style="background:#1a3a5c"></i>Recaudado</span></div>`;
+  return `<div class="grafico"><svg viewBox="0 0 ${W} ${H}">${lineas}${barras}</svg>
+    <div class="leyenda"><span><i style="background:#c5d3e2"></i>Facturado</span><span><i style="background:#1a3a5c"></i>Recaudado</span></div></div>`;
 }
 
 // ---------- Contratos ----------
 async function vContratos(v) {
   const lista = await api('GET', '/contratos');
   v.innerHTML = `
-  <div class="encabezado"><h1>Contratos</h1><div class="acciones"><button class="btn primario" id="btnNuevo">+ Nuevo contrato</button></div></div>
+  ${encabezado('Contratos', 'Servicios que facturas cada mes y cómo se bloquean si no hay pago.', '<button class="btn primario" id="btnNuevo">+ Nuevo contrato</button>')}
   <div class="tabla-wrap">${lista.length ? `<table>
     <thead><tr><th>Cliente / servicio</th><th>Dominio</th><th class="num">Mensualidad</th><th>Facturación</th><th>Bloqueo</th><th>Estado</th></tr></thead>
     <tbody>${lista.map((c) => `<tr class="clic" data-id="${c.id}">
@@ -389,7 +454,7 @@ let filtroFacturas = '';
 async function vFacturas(v) {
   const lista = await api('GET', `/facturas${filtroFacturas ? `?estado=${filtroFacturas}` : ''}`);
   const f = (val, t) => `<button data-f="${val}" class="${filtroFacturas === val ? 'activo' : ''}">${t}</button>`;
-  v.innerHTML = `<div class="encabezado"><h1>Cuentas de cobro</h1></div>
+  v.innerHTML = `${encabezado('Cuentas de cobro', 'Generadas automáticamente el día de facturación de cada contrato.')}
     <div class="filtros">${f('', 'Todas')}${f('pendiente', 'Pendientes')}${f('vencida', 'Vencidas')}${f('pagada', 'Pagadas')}${f('anulada', 'Anuladas')}</div>
     ${tablaFacturas(lista, true)}`;
   $$('[data-f]', v).forEach((b) => (b.onclick = () => { filtroFacturas = b.dataset.f; recargar(); }));
@@ -463,7 +528,7 @@ function opcionesMetodoPago() {
 // ---------- Clientes ----------
 async function vClientes(v) {
   const lista = await api('GET', '/clientes');
-  v.innerHTML = `<div class="encabezado"><h1>Clientes</h1><div class="acciones"><button class="btn primario" id="bNuevo">+ Nuevo cliente</button></div></div>
+  v.innerHTML = `${encabezado('Clientes', 'Personas y empresas a las que les prestas servicios.', '<button class="btn primario" id="bNuevo">+ Nuevo cliente</button>')}
   <div class="tabla-wrap">${lista.length ? `<table><thead><tr><th>Nombre</th><th>NIT / C.C.</th><th>Email</th><th>Teléfono</th><th class="num">Contratos</th><th></th></tr></thead>
   <tbody>${lista.map((c) => `<tr><td><b>${esc(c.nombre)}</b><div class="sec">${esc(c.ciudad || '')}</div></td><td>${esc(c.documento || '—')}</td><td>${esc(c.email || '—')}</td><td>${esc(c.telefono || '—')}</td><td class="num">${c.contratos}</td>
     <td class="num"><button class="btn chico" data-editar="${c.id}">Editar</button> <button class="btn chico fantasma" data-borrar="${c.id}">Eliminar</button></td></tr>`).join('')}</tbody></table>` : '<div class="vacio">Sin clientes todavía.</div>'}</div>`;
@@ -495,7 +560,7 @@ function formCliente(c = null, despues) {
 // ---------- Registro ----------
 async function vRegistro(v) {
   const ev = await api('GET', '/eventos');
-  v.innerHTML = `<div class="encabezado"><h1>Registro de actividad</h1></div><div class="panel">${listaEventos(ev, true)}</div>`;
+  v.innerHTML = `${encabezado('Registro de actividad', 'Todo lo que la app ha hecho: facturas, pagos, correos, bloqueos.')}<div class="panel">${listaEventos(ev, true)}</div>`;
 }
 function listaEventos(ev, conCliente) {
   if (!ev.length) return '<div class="vacio">Sin actividad.</div>';
@@ -509,7 +574,7 @@ async function vConfig(v) {
   const campo = (n, t, extra = '', tipo = 'input') => tipo === 'textarea'
     ? `<label ${extra}>${t}<textarea name="${n}">${esc(c[n])}</textarea></label>`
     : `<label ${extra}>${t}<input name="${n}" value="${esc(c[n])}"></label>`;
-  v.innerHTML = `<div class="encabezado"><h1>Configuración</h1><div class="acciones"><button class="btn primario" id="bGuardar">Guardar cambios</button></div></div>
+  v.innerHTML = `${encabezado('Configuración', 'Tus datos, medios de pago y preferencias de facturación.', '<button class="btn primario" id="bGuardar">Guardar cambios</button>')}
   <div class="panel" id="formCfg">
     <h3>Datos del emisor (aparecen en la cuenta de cobro)</h3>
     <div class="campos">${campo('emisor_nombre', 'Nombre o razón social')}${campo('emisor_documento', 'C.C. / NIT')}${campo('emisor_ciudad', 'Ciudad')}${campo('emisor_direccion', 'Dirección')}${campo('emisor_telefono', 'Teléfono')}${campo('emisor_email', 'Email')}</div>

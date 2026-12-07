@@ -60,7 +60,7 @@ a { color: var(--acento); }
 .estado-sistema .off::before { color: rgba(255,255,255,.3); }
 .principal { padding: 28px 32px 60px; max-width: 1280px; width: 100%; min-width: 0; }
 .banner { background: var(--aviso-suave); color: var(--aviso); border: 1px solid #f1dcae; padding: 10px 14px; border-radius: var(--radio); margin-bottom: 20px; font-size: 13.5px; }
-.encabezado { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+.encabezado { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--borde); flex-wrap: wrap; }
 .encabezado .acciones { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* Botones */
@@ -76,13 +76,13 @@ a.btn { text-decoration: none; display: inline-block; }
 .btn:disabled { opacity: .5; cursor: default; }
 
 /* Tarjetas */
-.tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 22px; }
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 20px; }
 .tarjeta { background: var(--panel); border: 1px solid var(--borde); border-top: 3px solid var(--acento); border-radius: var(--radio); padding: 16px 18px; box-shadow: var(--sombra); }
 .tarjeta .etq { font-size: 12.5px; color: var(--tinta-2); }
 .tarjeta .num { font-size: 24px; font-weight: 700; color: var(--acento); margin-top: 6px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 .tarjeta .num.rojo, .tarjeta .num .rojo { color: var(--peligro); }
 .panel { background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); box-shadow: var(--sombra); padding: 18px 20px; margin-bottom: 18px; }
-.rejilla-2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px; }
+.rejilla-2 { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 18px; }
 @media (max-width: 1000px) { .rejilla-2 { grid-template-columns: 1fr; } }
 
 /* Tablas */
@@ -94,7 +94,7 @@ tr:last-child td { border-bottom: 0; }
 tbody tr.clic { cursor: pointer; }
 tbody tr.clic:hover { background: var(--fila); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-td .sec { color: var(--tinta-3); font-size: 12.5px; }
+.sec { color: var(--tinta-3); font-size: 12.5px; }
 .vacio { padding: 40px; text-align: center; color: var(--tinta-3); }
 .filtros { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
 .filtros button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--borde); background: var(--panel); cursor: pointer; color: var(--tinta-2); }
@@ -177,3 +177,54 @@ dialog footer:empty { display: none; }
 
 .estado-sistema .hoy { margin-top: 4px; }
 .estado-sistema .hoy::before { content: none; }
+
+/* ===== Presentación profesional ===== */
+.eyebrow { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--tinta-3); margin-bottom: 6px; }
+.eyebrow::first-letter { text-transform: uppercase; }
+h1 { font-size: 26px; line-height: 1.15; }
+.subt { margin: 6px 0 0; color: var(--tinta-2); font-size: 13.5px; font-weight: 400; }
+.panel-cab .subt { margin-top: 3px; font-size: 12.5px; color: var(--tinta-3); }
+h2 { color: var(--acento); font-size: 15px; font-weight: 700; }
+
+.tarjeta { padding: 18px 20px 16px; display: flex; flex-direction: column; gap: 6px; }
+.tarjeta .etq { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--tinta-3); }
+.tarjeta .num { font-size: 26px; margin-top: 2px; line-height: 1.1; }
+.tarjeta .pie { font-size: 12.5px; color: var(--tinta-2); margin-top: auto; padding-top: 6px; }
+.tarjeta.alerta { border-top-color: var(--peligro); }
+.tarjeta.alerta .num { color: var(--peligro); }
+.barra { height: 6px; background: var(--fila); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+.barra span { display: block; height: 100%; background: var(--acento); border-radius: 999px; }
+
+.panel.sin-pad { padding: 0; overflow: hidden; }
+.panel-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 16px; border-bottom: 1px solid var(--borde); }
+.panel-cab.plano { padding: 0 0 14px; margin-bottom: 8px; }
+.enlace { font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.enlace:hover { text-decoration: underline; }
+a.fuerte, .fuerte { font-weight: 700; color: var(--tinta); text-decoration: none; }
+a.fuerte:hover { color: var(--acento); text-decoration: underline; }
+.sec.rojo { color: var(--peligro); }
+.sec.ambar { color: var(--aviso); }
+
+.tabla-lite th { background: var(--fila); color: var(--tinta-2); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 10px 20px; border-bottom: 1px solid var(--borde); }
+.tabla-lite td { padding: 14px 20px; }
+.tabla-lite th + th, .tabla-lite td + td { padding-left: 10px; }
+.tabla-lite tbody tr:hover { background: #f8fafc; }
+
+.grafico svg { width: 100%; height: auto; display: block; }
+.leyenda { justify-content: flex-end; }
+
+.actividad { list-style: none; margin: 0; padding: 6px 20px 10px; }
+.actividad li { display: grid; grid-template-columns: 14px 1fr; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--borde); font-size: 13.5px; }
+.actividad li:last-child { border-bottom: 0; }
+.actividad .punto { width: 9px; height: 9px; border-radius: 50%; background: var(--acento); margin-top: 5px; box-shadow: 0 0 0 3px var(--acento-suave); }
+.actividad .punto.ok { background: var(--exito); box-shadow: 0 0 0 3px var(--exito-suave); }
+.actividad .punto.alerta { background: var(--peligro); box-shadow: 0 0 0 3px var(--peligro-suave); }
+.actividad .sec { text-transform: none; margin-top: 2px; }
+.actividad .sec::first-letter { text-transform: uppercase; }
+.rejilla-2 { margin-bottom: 0; }
+.rejilla-2 > .panel { margin-bottom: 18px; }
+
+.app { background: linear-gradient(to right, var(--acento) 220px, var(--fondo) 220px); }
+.tabla-lite td:first-child { min-width: 190px; }
+.tabla-lite td:nth-child(2) { white-space: nowrap; }
+@media (max-width: 760px) { .app { background: var(--fondo); } }
