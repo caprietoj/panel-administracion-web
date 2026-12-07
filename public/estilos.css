@@ -228,3 +228,8 @@ a.fuerte:hover { color: var(--acento); text-decoration: underline; }
 .tabla-lite td:first-child { min-width: 190px; }
 .tabla-lite td:nth-child(2) { white-space: nowrap; }
 @media (max-width: 760px) { .app { background: var(--fondo); } }
+
+/* Separación entre el texto principal de una celda y su línea secundaria */
+td > b, td > a.fuerte, td > a:not(.btn) { display: inline-block; line-height: 1.35; }
+td .sec, .actividad .sec { display: block; margin-top: 5px; line-height: 1.4; }
+.tabla-lite td { line-height: 1.35; }
