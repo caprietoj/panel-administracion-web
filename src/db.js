@@ -84,6 +84,12 @@ CREATE TABLE IF NOT EXISTS eventos (
   fecha TEXT DEFAULT (datetime('now','localtime'))
 );
 
+-- Datos sensibles (hash de la contraseña, versión de sesión). Nunca se exponen por la API.
+CREATE TABLE IF NOT EXISTS seguridad (
+  clave TEXT PRIMARY KEY,
+  valor TEXT
+);
+
 CREATE TABLE IF NOT EXISTS config (
   clave TEXT PRIMARY KEY,
   valor TEXT

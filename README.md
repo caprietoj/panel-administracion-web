@@ -52,6 +52,12 @@ En producción: un VPS (DigitalOcean, Hetzner, Lightsail…) con `pm2 start src/
 4. En el detalle del contrato, pestaña **Instalar bloqueo en el sitio**: copia el código y ponlo en el sitio del cliente.
 5. Deja `MODO_SIMULACION=true` mientras pruebas. Cuando Google, Cloudflare o WHM estén listos, cámbialo a `false`.
 
+## Contraseña del panel
+
+La primera contraseña es la de `ADMIN_PASSWORD` en el `.env`. Después cámbiala desde el panel con **Cambiar contraseña** (menú lateral o *Configuración → Seguridad*). Se guarda cifrada (scrypt) en la base de datos y, desde ese momento, reemplaza a la del `.env`. Al cambiarla se cierran las sesiones abiertas en otros dispositivos.
+
+**Si la olvidas:** agrega `RESTABLECER_CLAVE=true` al `.env` y reinicia. Vuelve a valer la clave de `ADMIN_PASSWORD`. Entra, cambia la contraseña y quita esa línea del `.env`.
+
 ## Métodos de bloqueo del sitio web
 
 | Método | Cuándo usarlo | Qué hace |

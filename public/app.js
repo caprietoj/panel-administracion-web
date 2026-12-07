@@ -78,6 +78,29 @@ $('#formLogin').onsubmit = async (e) => {
   try { await api('POST', '/login', datosForm(e.target)); iniciar(); }
   catch (err) { $('#loginError').textContent = err.message; }
 };
+function formClave() {
+  modal({
+    titulo: 'Cambiar contraseña',
+    cuerpo: `<div class="campos">
+      <label class="ancho">Contraseña actual<input type="password" name="actual" autocomplete="current-password"></label>
+      <label>Nueva contraseña<input type="password" name="nueva" autocomplete="new-password" minlength="8">
+        <span class="ayuda">Mínimo 8 caracteres.</span></label>
+      <label>Confirmar nueva contraseña<input type="password" name="confirmar" autocomplete="new-password"></label>
+      <label class="check ancho"><input type="checkbox" id="verClaves"> Mostrar contraseñas</label>
+    </div>`,
+    botones: [
+      { texto: 'Cancelar' },
+      { texto: 'Guardar contraseña', clase: 'primario', accion: async (d) => {
+        if ((d.nueva || '').length < 8) throw new Error('La nueva contraseña debe tener al menos 8 caracteres');
+        if (d.nueva !== d.confirmar) throw new Error('La confirmación no coincide');
+        await api('POST', '/password', { actual: d.actual, nueva: d.nueva, confirmar: d.confirmar });
+        toast('Contraseña actualizada');
+      } },
+    ],
+  });
+  $('#verClaves').onchange = (e) => $$('#modalCuerpo input[type=password], #modalCuerpo input[data-clave]').forEach((i) => { i.dataset.clave = 1; i.type = e.target.checked ? 'text' : 'password'; });
+}
+$('#btnClave').onclick = formClave;
 $('#btnSalir').onclick = async () => { await api('POST', '/logout'); mostrarLogin(); };
 
 async function iniciar() {
@@ -86,7 +109,7 @@ async function iniciar() {
   [SIS, CFG] = await Promise.all([api('GET', '/sistema'), api('GET', '/config')]);
   $('#bannerSim').hidden = !SIS.simulacion;
   const est = (on, t) => `<span class="${on ? 'on' : 'off'}">${t}</span>`;
-  $('#estadoSistema').innerHTML = est(SIS.smtp, 'Correo SMTP') + est(SIS.google, 'Google Workspace') + est(SIS.cloudflare, 'Cloudflare') + est(SIS.whm, 'WHM / cPanel') + `<span style="margin-top:4px">Hoy: ${fecha(SIS.hoy)}</span>`;
+  $('#estadoSistema').innerHTML = est(SIS.smtp, 'Correo SMTP') + est(SIS.google, 'Google Workspace') + est(SIS.cloudflare, 'Cloudflare') + est(SIS.whm, 'WHM / cPanel') + `<span class="hoy">Hoy: ${fecha(SIS.hoy)}</span>`;
   router();
 }
 window.addEventListener('hashchange', router);
@@ -145,12 +168,12 @@ function grafico(datos) {
   const barras = datos.map((d, i) => {
     const x = pad + i * ancho + ancho / 2;
     const h1 = (d.facturado / max) * (H - 40), h2 = (d.recaudado / max) * (H - 40);
-    return `<rect x="${x - b - 1}" y="${H - 20 - h1}" width="${b}" height="${h1}" rx="2" fill="#c9d9cf"><title>Facturado ${dinero(d.facturado)}</title></rect>
-      <rect x="${x + 1}" y="${H - 20 - h2}" width="${b}" height="${h2}" rx="2" fill="#1f5c45"><title>Recaudado ${dinero(d.recaudado)}</title></rect>
+    return `<rect x="${x - b - 1}" y="${H - 20 - h1}" width="${b}" height="${h1}" rx="2" fill="#c5d3e2"><title>Facturado ${dinero(d.facturado)}</title></rect>
+      <rect x="${x + 1}" y="${H - 20 - h2}" width="${b}" height="${h2}" rx="2" fill="#1a3a5c"><title>Recaudado ${dinero(d.recaudado)}</title></rect>
       <text x="${x}" y="${H - 5}" text-anchor="middle" font-size="10.5" fill="#8b8f88">${periodo(d.periodo)}</text>`;
   }).join('');
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><line x1="${pad}" x2="${W}" y1="${H - 20}" y2="${H - 20}" stroke="#e4e2db"/>${barras}</svg>
-    <div class="leyenda"><span><i style="background:#c9d9cf"></i>Facturado</span><span><i style="background:#1f5c45"></i>Recaudado</span></div>`;
+    <div class="leyenda"><span><i style="background:#c5d3e2"></i>Facturado</span><span><i style="background:#1a3a5c"></i>Recaudado</span></div>`;
 }
 
 // ---------- Contratos ----------
@@ -500,7 +523,11 @@ async function vConfig(v) {
       ${campo('nota_legal', 'Nota legal al pie', 'class="ancho"', 'textarea')}
       ${campo('mensaje_suspension', 'Mensaje de la página de suspensión', 'class="ancho"', 'textarea')}</div>
   </div>
-  <div class="panel"><h3>Integraciones</h3>
+  <div class="panel"><h3>Seguridad</h3>
+    <p class="ayuda" style="margin-top:0">Cambia la contraseña con la que entras al panel. Al cambiarla se cierran las sesiones abiertas en otros dispositivos.</p>
+    <button class="btn" id="bClaveCfg">Cambiar contraseña</button>
+  </div>
+  <div class="panel config-panel"><h3>Integraciones</h3>
     <p class="ayuda" style="margin-top:0">Las credenciales (SMTP, Google, Cloudflare, WHM) se configuran en el archivo <code>.env</code> del servidor por seguridad. Consulta el README para los pasos de cada una.</p>
     <div class="estado-sistema" style="font-size:13.5px;color:var(--tinta)">${$('#estadoSistema').innerHTML}</div>
   </div>`;
@@ -531,6 +558,7 @@ async function vConfig(v) {
   };
   pintar();
   $('#bAgregarCuenta').onclick = () => { cuentas.push({ entidad: 'Nequi', tipo: 'Depósito de bajo monto (celular)', numero: '', titular: '', nota: '', activo: true, principal: !cuentas.length }); pintar(); };
+  $('#bClaveCfg').onclick = formClave;
   $('#bGuardar').onclick = async () => {
     const datos = Object.fromEntries(Object.entries(datosForm($('#formCfg'))).filter(([k]) => !k.startsWith('_')));
     datos.cuentas_pago = JSON.stringify(cuentas);

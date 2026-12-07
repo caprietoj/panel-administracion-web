@@ -20,7 +20,7 @@ const PUERTO = Number(process.env.PUERTO || 3000);
 const SECRETO = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const ADMIN_USUARIO = process.env.ADMIN_USUARIO || 'admin';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'cambiar-esta-clave';
-if (!process.env.ADMIN_PASSWORD) console.warn('⚠  ADMIN_PASSWORD no definido: usando la clave por defecto. Cámbiala en .env');
+if (!process.env.ADMIN_PASSWORD) console.warn('⚠  ADMIN_PASSWORD no definido: usando la clave inicial por defecto. Cámbiala en .env o desde el panel.');
 
 // ---------- Página de suspensión (también para dominios redirigidos por Cloudflare) ----------
 function paginaSuspension() {
@@ -79,8 +79,40 @@ function verificar(token) {
   const esperado = crypto.createHmac('sha256', SECRETO).update(b).digest('base64url');
   if (esperado.length !== h.length || !crypto.timingSafeEqual(Buffer.from(esperado), Buffer.from(h))) return null;
   const p = JSON.parse(Buffer.from(b, 'base64url').toString());
-  return p.exp > Date.now() ? p : null;
+  // Al cambiar la contraseña sube la versión y se cierran las demás sesiones
+  return p.exp > Date.now() && (p.v ?? 0) === versionSesion() ? p : null;
 }
+// ---------- Contraseña del administrador ----------
+// La primera clave sale de ADMIN_PASSWORD (.env). Al cambiarla desde el panel se guarda
+// como hash scrypt en la tabla "seguridad" y desde ahí manda sobre la del .env.
+const seg = {
+  get: (k) => db.prepare('SELECT valor FROM seguridad WHERE clave = ?').get(k)?.valor ?? null,
+  set: (k, v) => db.prepare('INSERT INTO seguridad (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor').run(k, String(v)),
+};
+if (String(process.env.RESTABLECER_CLAVE) === 'true') {
+  db.prepare("DELETE FROM seguridad WHERE clave = 'password_hash'").run();
+  seg.set('version_sesion', Number(seg.get('version_sesion') || 0) + 1);
+  console.warn('⚠  RESTABLECER_CLAVE=true: se volvió a la clave de ADMIN_PASSWORD. Quita esa variable del .env.');
+}
+function hashClave(clave) {
+  const sal = crypto.randomBytes(16);
+  const h = crypto.scryptSync(String(clave), sal, 64);
+  return `scrypt$${sal.toString('base64')}$${h.toString('base64')}`;
+}
+function claveCorrecta(clave) {
+  const guardado = seg.get('password_hash');
+  if (!guardado) return igualSeguro(clave, ADMIN_PASSWORD);
+  const [, sal, h] = guardado.split('$');
+  const esperado = Buffer.from(h, 'base64');
+  const calculado = crypto.scryptSync(String(clave ?? ''), Buffer.from(sal, 'base64'), esperado.length);
+  return crypto.timingSafeEqual(esperado, calculado);
+}
+const versionSesion = () => Number(seg.get('version_sesion') || 0);
+function emitirSesion(req, res) {
+  const token = firmar({ u: ADMIN_USUARIO, v: versionSesion(), exp: Date.now() + 7 * 864e5 });
+  res.set('Set-Cookie', `sesion=${token}; HttpOnly; Path=/; SameSite=Strict; Max-Age=${7 * 86400}${req.secure ? '; Secure' : ''}`);
+}
+
 function cookie(req, nombre) {
   const m = (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(nombre + '='));
   return m ? decodeURIComponent(m.slice(nombre.length + 1)) : null;
@@ -98,10 +130,9 @@ app.post('/api/login', (req, res) => {
   if (Date.now() - i.t > 15 * 60e3) { i.n = 0; i.t = Date.now(); }
   if (i.n >= 10) return res.status(429).json({ error: 'Demasiados intentos. Espera 15 minutos.' });
   const { usuario, password } = req.body || {};
-  if (igualSeguro(usuario, ADMIN_USUARIO) && igualSeguro(password, ADMIN_PASSWORD)) {
+  if (igualSeguro(usuario, ADMIN_USUARIO) && claveCorrecta(password)) {
     intentos.delete(ip);
-    const token = firmar({ u: usuario, exp: Date.now() + 7 * 864e5 });
-    res.set('Set-Cookie', `sesion=${token}; HttpOnly; Path=/; SameSite=Strict; Max-Age=${7 * 86400}${req.secure ? '; Secure' : ''}`);
+    emitirSesion(req, res);
     return res.json({ ok: true });
   }
   i.n++; intentos.set(ip, i);
@@ -119,10 +150,27 @@ function auth(req, res, next) {
 
 const api = express.Router();
 api.use(auth);
-const h = (fn) => (req, res) => Promise.resolve(fn(req, res)).catch((e) => res.status(400).json({ error: e.message }));
+// Captura errores síncronos y asíncronos y responde JSON con el mensaje
+const h = (fn) => (req, res) => Promise.resolve().then(() => fn(req, res)).catch((e) => res.status(400).json({ error: e.message }));
 
 // ---------- Sistema y resumen ----------
 api.get('/sesion', (req, res) => res.json({ ok: true, usuario: ADMIN_USUARIO }));
+
+api.post('/password', h((req, res) => {
+  const { actual, nueva, confirmar } = req.body || {};
+  const ip = req.ip;
+  const i = intentos.get(ip) || { n: 0, t: Date.now() };
+  if (i.n >= 10 && Date.now() - i.t < 15 * 60e3) throw new Error('Demasiados intentos. Espera 15 minutos.');
+  if (!claveCorrecta(actual)) { i.n++; intentos.set(ip, i); throw new Error('La contraseña actual no es correcta'); }
+  if (!nueva || String(nueva).length < 8) throw new Error('La nueva contraseña debe tener al menos 8 caracteres');
+  if (nueva !== confirmar) throw new Error('La confirmación no coincide con la nueva contraseña');
+  if (nueva === actual) throw new Error('La nueva contraseña debe ser distinta de la actual');
+  seg.set('password_hash', hashClave(nueva));
+  seg.set('version_sesion', versionSesion() + 1);
+  log(null, 'seguridad', 'Contraseña del administrador cambiada (se cerraron las demás sesiones)');
+  emitirSesion(req, res); // esta sesión sigue abierta
+  res.json({ ok: true });
+}));
 
 api.get('/sistema', (req, res) => res.json({
   hoy: fact.hoy(),
@@ -301,6 +349,13 @@ app.get('/facturas/:id', auth, (req, res) => {
 
 app.use('/snippets', auth, express.static(path.join(__dirname, '..', 'snippets')));
 app.use(express.static(path.join(__dirname, '..', 'public')));
+
+// Errores no controlados: mensaje genérico, sin detalles internos
+app.use((err, req, res, next) => {
+  console.error(err);
+  if (res.headersSent) return next(err);
+  res.status(err.status || 500).json({ error: err.status === 400 ? 'Solicitud inválida' : 'Error interno del servidor' });
+});
 
 // ---------- Programador ----------
 const INTERVALO_MIN = Number(process.env.INTERVALO_CICLO_MIN || 60);
