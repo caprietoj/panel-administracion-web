@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestor de contratos</title>
+<link rel="stylesheet" href="/estilos.css">
+</head>
+<body>
+
+<!-- Login -->
+<section id="login" class="login" hidden>
+  <form id="formLogin" class="login-card">
+    <div class="marca"><span class="logo">◧</span> Gestor de contratos</div>
+    <p class="sub">Panel de administración</p>
+    <label>Usuario<input name="usuario" autocomplete="username" required></label>
+    <label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn primario" type="submit">Entrar</button>
+    <p class="error" id="loginError"></p>
+  </form>
+</section>
+
+<!-- App -->
+<div id="app" class="app" hidden>
+  <aside class="lateral">
+    <div class="marca"><span class="logo">◧</span> Contratos</div>
+    <nav>
+      <a href="#resumen" data-vista="resumen">Resumen</a>
+      <a href="#contratos" data-vista="contratos">Contratos</a>
+      <a href="#facturas" data-vista="facturas">Cuentas de cobro</a>
+      <a href="#clientes" data-vista="clientes">Clientes</a>
+      <a href="#registro" data-vista="registro">Registro</a>
+      <a href="#config" data-vista="config">Configuración</a>
+    </nav>
+    <div class="lateral-pie">
+      <div id="estadoSistema" class="estado-sistema"></div>
+      <button class="btn fantasma" id="btnSalir">Cerrar sesión</button>
+    </div>
+  </aside>
+
+  <main class="principal">
+    <div id="bannerSim" class="banner" hidden>
+      <b>Modo simulación activo.</b> Los bloqueos de Cloudflare, cPanel y Google Workspace se registran pero no se ejecutan. El kill-switch sí funciona. Cambia <code>MODO_SIMULACION=false</code> en el archivo .env cuando tengas las credenciales listas.
+    </div>
+    <div id="vista"></div>
+  </main>
+</div>
+
+<!-- Modal genérico -->
+<dialog id="modal">
+  <form method="dialog" id="modalForm">
+    <header><h2 id="modalTitulo"></h2><button type="button" class="cerrar" data-cerrar>×</button></header>
+    <div id="modalCuerpo" class="modal-cuerpo"></div>
+    <footer id="modalPie"></footer>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="/app.js"></script>
+</body>
+</html>
